@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Feedback ADD Medicina — FCMMG</title>
+  <meta name="description" content="Geração de feedback individual da prova ADD Medicina a partir de gabarito e respostas do aluno." />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --line: #dbe3ee;
+      --brand: #0f4c81;
+      --brand-2: #2a6ea8;
+      --ok: #0f766e;
+      --warn: #b45309;
+      --bad: #b91c1c;
+      --chip: #eef4fb;
+      --shadow: 0 8px 24px rgba(15,76,129,.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(180deg, #eef5fb 0%, var(--bg) 100%);
+      color: var(--ink);
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 40px;
+    }
+    .hero {
+      margin-bottom: 18px;
+      padding: 22px 24px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
+      color: white;
+      box-shadow: var(--shadow);
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      line-height: 1.15;
+    }
+    .hero p {
+      margin: 0;
+      font-size: 15px;
+      color: rgba(255,255,255,.92);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+    .inputs { grid-column: span 12; }
+    .row {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    .field {
+      grid-column: span 6;
+    }
+    .field.small { grid-column: span 4; }
+    .field.full { grid-column: span 12; }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #334155;
+    }
+    input[type="text"], textarea, select {
+      width: 100%;
+      border: 1px solid #cfd8e3;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--ink);
+    }
+    textarea {
+      min-height: 96px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    input[type="file"] {
+      width: 100%;
+      font-size: 14px;
+      padding: 9px 0;
+    }
+    .help {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.45;
+    }
+    .btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: .18s ease;
+    }
+    button.primary {
+      background: var(--brand);
+      color: white;
+    }
+    button.secondary {
+      background: #eaf2fb;
+      color: var(--brand);
+    }
+    button.ghost {
+      background: #f8fafc;
+      color: #334155;
+      border: 1px solid #dbe3ee;
+    }
+    button:hover { transform: translateY(-1px); }
+    .status {
+      margin-top: 10px;
+      min-height: 18px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .feedback-wrap {
+      grid-column: span 12;
+    }
+    .feedback-page {
+      display: none;
+      width: 210mm;
+      min-height: 297mm;
+      margin: 18px auto 0;
+      background: white;
+      color: #111827;
+      border: 1px solid #d9e1ea;
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 16mm 14mm 14mm;
+      overflow: hidden;
+    }
+    .fb-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      border-bottom: 2px solid #dbeafe;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .fb-head h2 {
+      margin: 0 0 4px;
+      color: var(--brand);
+      font-size: 22px;
+      line-height: 1.1;
+    }
+    .fb-sub {
+      margin: 0;
+      color: #475569;
+      font-size: 12px;
+    }
+    .score-box {
+      min-width: 78mm;
+      background: #f8fbff;
+      border: 1px solid #dbeafe;
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+    .score-box .big {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--brand);
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .score-box .small {
+      font-size: 12px;
+      color: #475569;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+    .b-ok { background: #ecfdf5; color: #065f46; }
+    .b-good { background: #eff6ff; color: #1d4ed8; }
+    .b-mid { background: #fff7ed; color: #9a3412; }
+    .b-low { background: #fef2f2; color: #991b1b; }
+    .two {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .panel {
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 10px 12px;
+      background: #fff;
+    }
+    .panel h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: #0f172a;
+    }
+    .muted {
+      color: #64748b;
+      font-size: 12px;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .chip {
+      background: var(--chip);
+      border: 1px solid #dbeafe;
+      color: #1e3a8a;
+      border-radius: 999px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .subgrid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    .mini-table th, .mini-table td {
+      border-bottom: 1px solid #edf2f7;
+      padding: 5px 4px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .mini-table th {
+      color: #475569;
+      font-weight: 700;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .02em;
+    }
+    .review-list {
+      margin: 0;
+      padding-left: 18px;
+    }
+    .review-list li {
+      margin-bottom: 6px;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .plan-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .footer-note {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+      font-size: 11px;
+      color: #64748b;
+    }
+    .warn {
+      color: var(--warn);
+      font-weight: 700;
+    }
+    .error {
+      color: var(--bad);
+      font-weight: 700;
+    }
+    .hidden { display: none !important; }
+    @media (max-width: 980px) {
+      .field, .field.small { grid-column: span 12; }
+      .two, .subgrid { grid-template-columns: 1fr; }
+      .feedback-page {
+        width: 100%;
+        min-height: auto;
+        padding: 16px;
+      }
+      .score-box { min-width: 0; }
+      .fb-head { flex-direction: column; }
+    }
+    @media print {
+      body { background: white; }
+      .hero, .inputs, .btns, .status, .help, .wrap > :not(.feedback-wrap) { display: none !important; }
+      .feedback-wrap, .feedback-page {
+        display: block !important;
+        width: 190mm !important;
+        min-height: auto !important;
+        margin: 0 auto !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+      }
+      @page {
+        size: A4 portrait;
+        margin: 10mm;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>Feedback ADD Medicina — FCMMG</h1>
+      <p>Página única, sem backend e sem INA. A matriz já está incorporada. Você só precisa do <strong>gabarito</strong> e das <strong>respostas do aluno</strong> para gerar uma devolutiva clara, direta e em até 1 página.</p>
+    </section>
+
+    <section class="card inputs">
+      <div class="row">
+        <div class="field small">
+          <label for="studentName">Nome do aluno</label>
+          <input id="studentName" type="text" placeholder="Ex.: Maria Silva" />
+          <div class="help">Opcional. Se ficar em branco, o feedback sai como “Aluno(a)”.</div>
+        </div>
+        <div class="field small">
+          <label for="studentTurma">Turma / Período</label>
+          <input id="studentTurma" type="text" placeholder="Ex.: 8º período" />
+        </div>
+        <div class="field small">
+          <label>Matriz incorporada</label>
+          <input type="text" value="MATRIZ_ITENS ATUALIZADOSv2.xlsx — 100 itens" disabled />
+          <div class="help">Itens da prova, área, subárea, descritor, nível cognitivo e dificuldade já embutidos nesta página.</div>
+        </div>
+
+        <div class="field">
+          <label for="answerKeyFile">Gabarito da prova (CSV/XLSX) — opcional se colar no campo abaixo</label>
+          <input id="answerKeyFile" type="file" accept=".csv,.xlsx,.xls" />
+          <select id="answerKeySheet" class="hidden"></select>
+          <div class="help">Aceita <strong>CSV/XLSX longo</strong> (<code>Item,Gabarito</code>) ou <strong>linha larga</strong> com cabeçalhos <code>Item 1 ... Item 100</code>.</div>
+        </div>
+        <div class="field">
+          <label for="answersFile">Respostas do aluno (CSV/XLSX) — opcional se colar no campo abaixo</label>
+          <input id="answersFile" type="file" accept=".csv,.xlsx,.xls" />
+          <select id="answersSheet" class="hidden"></select>
+          <div class="help">Aceita <strong>CSV/XLSX longo</strong> (<code>Item,Resposta</code>) ou <strong>linha larga</strong> com cabeçalhos <code>Item 1 ... Item 100</code>.</div>
+        </div>
+
+        <div class="field">
+          <label for="answerKeyText">Ou cole o gabarito (100 letras A/B/C/D; use espaço, vírgula ou quebra de linha)</label>
+          <textarea id="answerKeyText" placeholder="Ex.: A B C D A ..."></textarea>
+        </div>
+        <div class="field">
+          <label for="answersText">Ou cole as respostas do aluno (100 letras; use “.” para omissão)</label>
+          <textarea id="answersText" placeholder="Ex.: A B . D C ..."></textarea>
+        </div>
+
+        <div class="field full">
+          <div class="btns">
+            <button class="primary" id="generateBtn">Gerar feedback</button>
+            <button class="secondary" id="demoBtn">Carregar demonstração</button>
+            <button class="ghost" id="pdfBtn" disabled>Baixar PDF</button>
+            <button class="ghost" id="clearBtn">Limpar</button>
+          </div>
+          <div id="status" class="status"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="feedback-wrap">
+      <article id="feedbackPage" class="feedback-page">
+        <div class="fb-head">
+          <div>
+            <h2 id="fbTitle">Devolutiva individual — ADD Medicina</h2>
+            <p class="fb-sub" id="fbSub">Feedback gerado a partir do gabarito e das respostas do aluno.</p>
+          </div>
+          <div class="score-box">
+            <div class="big" id="fbPercent">0,0%</div>
+            <div class="small" id="fbScoreLine">0 de 0 itens válidos</div>
+            <div class="small" id="fbOmitLine">0 omissões</div>
+            <span id="fbBadge" class="badge b-mid">—</span>
+          </div>
+        </div>
+
+        <div class="two">
+          <div class="panel">
+            <h3>Leitura rápida</h3>
+            <div id="fbLead" style="font-size:12px;line-height:1.45;"></div>
+          </div>
+          <div class="panel">
+            <h3>Padrão de prova</h3>
+            <div id="fbPattern" style="font-size:12px;line-height:1.45;"></div>
+          </div>
+        </div>
+
+        <div class="subgrid">
+          <div class="panel">
+            <h3>Pontos fortes</h3>
+            <div id="fbStrengths" style="font-size:12px;line-height:1.45;"></div>
+            <div class="chips" id="strengthChips"></div>
+          </div>
+          <div class="panel">
+            <h3>Prioridades de revisão</h3>
+            <div id="fbWeaknesses" style="font-size:12px;line-height:1.45;"></div>
+            <div class="chips" id="weakChips"></div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom:10px;">
+          <h3>Resumo por área</h3>
+          <table class="mini-table" id="areaTable">
+            <thead><tr><th>Área</th><th>% acerto</th><th>Omissão</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div class="panel" style="margin-bottom:10px;">
+          <h3>4 itens para revisar nesta semana</h3>
+          <ol class="review-list" id="reviewList"></ol>
+        </div>
+
+        <div class="panel">
+          <h3>Plano direto para 7 dias</h3>
+          <ul class="plan-list" id="planList"></ul>
+        </div>
+
+        <div class="footer-note" id="footerNote">
+          Este feedback é formativo: ele mostra onde manter constância e onde ajustar a rota agora, sem transformar o resultado em rótulo.
+        </div>
+      </article>
+    </section>
+  </div>
+
+  <script>
+    const MATRIX = [{"item":1,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Bioética e SUS","descritor":"Equidade: Analisar caso com determinantes sociais e decisões equânimes.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Cuidado integral","comp_dcn":"Ética; Comunicação"},{"item":2,"area":"Pediatria","subarea":"Urgências pediátricas","descritor":"Desidratação: Reconhecer graus e plano de reidratação.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Urgências comuns","comp_dcn":"Tomada de decisão; Atenção à saúde"},{"item":3,"area":"Pediatria","subarea":"Puericultura","descritor":"Curvas de crescimento: Reconhecer interpretação e sinais de desnutrição/obesidade.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"APS e criança","comp_dcn":"Atenção à saúde; Comunicação"},{"item":4,"area":"Pediatria","subarea":"Puericultura","descritor":"Marcos do desenvolvimento: Aplicar avaliação e identificar atrasos/alertas.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Raciocínio aplicado","comp_dcn":"Tomada de decisão; Atenção à saúde"},{"item":5,"area":"Pediatria","subarea":"APS pediátrica","descritor":"Plano longitudinal: Integrar prevenção e acompanhamento com vínculo na APS em casos de transtornos alimentares","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Cuidado longitudinal","comp_dcn":"Atenção à saúde; Comunicação"},{"item":6,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"APS","descritor":"Prevenção quaternária: Aplicar decisões evitando iatrogenia/sobrediagnóstico.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Cuidado centrado na pessoa","comp_dcn":"Tomada de decisão; Ética"},{"item":7,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Epidemiologia","descritor":"Aplicar a finalidade epidemiológica e legal da Declaração de Óbito no SUS.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Vigilância epidemiológica e responsabilidade ética do médico no SUS.","comp_dcn":"Ética, responsabilidade profissional, gestão em saúde"},{"item":8,"area":"Pediatria","subarea":"APS pediátrica","descritor":"Vulnerabilidades/violência: Analisar sinais e fluxos de notificação/rede de proteção.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Ética e rede de cuidado","comp_dcn":"Ética; Administração/gerenciamento"},{"item":9,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Epidemiologia","descritor":"Avaliação de programas: Integrar indicadores para avaliar intervenção e propor melhoria.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Gestão e avaliação","comp_dcn":"Administração/gerenciamento; Educação permanente"},{"item":10,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"APS","descritor":"Referência/contrarreferência: Analisar necessidade de encaminhar e manejo compartilhado.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Cuidado em rede","comp_dcn":"Administração/gerenciamento; Comunicação"},{"item":11,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Epidemiologia","descritor":"Incidência x prevalência: Reconhecer conceitos e aplicações.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Raciocínio epidemiológico","comp_dcn":"Educação permanente; Tomada de decisão"},{"item":12,"area":"Pediatria","subarea":"Puericultura","descritor":"Aleitamento/alimentação: Aplicar aconselhamento alimentar e manejo inicial.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Promoção da saúde","comp_dcn":"Comunicação; Educação permanente"},{"item":13,"area":"Pediatria","subarea":"Puericultura","descritor":"Anemia ferropriva: Analisar rastreio e manejo inicial de anemia/suplementação.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"APS e prevenção","comp_dcn":"Tomada de decisão; Administração/gerenciamento"},{"item":14,"area":"Pediatria","subarea":"APS pediátrica","descritor":"Calendário vacinal: Reconhecer esquema vacinal básico e reforços.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Prevenção","comp_dcn":"Atenção à saúde; Administração/gerenciamento"},{"item":15,"area":"Pediatria","subarea":"APS pediátrica","descritor":"Contraindicações/Eventos adversos pós-vacinação: aplicar contraindicações reais e manejo inicial de eventos adversos.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Segurança do paciente","comp_dcn":"Tomada de decisão; Comunicação"},{"item":16,"area":"Pediatria","subarea":"APS pediátrica","descritor":"Prevenção de acidentes: Aplicar orientações de prevenção por faixa etária.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Promoção da saúde","comp_dcn":"Comunicação; Educação permanente"},{"item":17,"area":"Clínica Médica","subarea":"Endocrinologia","descritor":"Aplicar conduta inicial no manejo do hipotireoidismo e do hipertireoidismo na atenção primária, incluindo indicação de tratamento, seguimento e critérios de encaminhamento.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Manejo clínico inicial e coordenação do cuidado no SUS.","comp_dcn":"Atenção integral; organização do cuidado em rede"},{"item":18,"area":"Clínica Médica","subarea":"Endocrinologia","descritor":"Analisar quadros clínicos de tireoidopatias em situações especiais (gestação, idosos, uso de medicamentos), ajustando a conduta terapêutica e o seguimento.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Tomada de decisão clínica em contextos específicos e populações especiais.","comp_dcn":"Cuidado centrado na pessoa; segurança do paciente."},{"item":19,"area":"Clínica Médica","subarea":"Endocrinologia","descritor":"Analisar casos clínicos envolvendo nódulos tireoidianos e bócio, definindo investigação inicial, critérios de suspeição de malignidade e fluxos adequados de encaminhamento na rede de atenção.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Integração clínica, uso racional de recursos diagnósticos e gestão do cuidado.","comp_dcn":"Atenção integral; gestão em saúde; responsabilidade profissional."},{"item":20,"area":"Clínica Médica","subarea":"Doenças crônicas","descritor":"AR – suspeita: Reconhecer sinais de artrite inflamatória e indicar exames iniciais e encaminhamento.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Condições prevalentes","comp_dcn":"Tomada de decisão; Atenção à saúde"},{"item":21,"area":"Clínica Médica","subarea":"Doenças crônicas","descritor":"Diagnóstico diferencial: Analisar diferencial e sinais de alarme na avaliação do derrame pleural.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Raciocínio clínico","comp_dcn":"Tomada de decisão; Educação permanente"},{"item":22,"area":"Clínica Médica","subarea":"Doenças crônicas","descritor":"Interpretar sinais/sintomas e exames complementares na investigação da diarreia crônica","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Raciocínio clínico aplicado","comp_dcn":"Tomada de decisão; Educação permanente"},{"item":23,"area":"Clínica Médica","subarea":"Doenças crônicas","descritor":"Monitorização e segurança: Aplicar seguimento e prevenção de eventos adversos/infecciosos.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Segurança do paciente","comp_dcn":"Tomada de decisão; Administração/gerenciamento"},{"item":24,"area":"Clínica Médica","subarea":"Doenças crônicas","descritor":"Cuidado longitudinal: Integrar plano terapêutico e coordenação do cuidado em rede na condição do paciente etilista.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Cuidado longitudinal","comp_dcn":"Atenção à saúde; Comunicação"},{"item":25,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"APS","descritor":"Rastreamentos: Reconhecer rastreamentos e periodicidades prioritários na APS.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Prevenção/rastreamento","comp_dcn":"Atenção à saúde; Administração/gerenciamento"},{"item":26,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Bioética e SUS","descritor":"Notificação compulsória: Aplicar obrigações e fluxos (violência/agravos).","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"SUS e vigilância","comp_dcn":"Administração/gerenciamento; Ética"},{"item":27,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Bioética e SUS","descritor":"Princípios do SUS/RAS: Reconhecer princípios e funcionamento da rede.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"SUS e gestão","comp_dcn":"Administração/gerenciamento; Atenção à saúde"},{"item":28,"area":"Pediatria","subarea":"Urgências pediátricas","descritor":"Caso integrado: Integrar dados para decisão de internação e fluxo na rede.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Gestão do cuidado","comp_dcn":"Administração/gerenciamento; Comunicação"},{"item":29,"area":"Pediatria","subarea":"Neonatologia","descritor":"Alta (sumário de alta)seguimento: Integrar orientações de alta e fluxo com APS.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Cuidado longitudinal/documento médico","comp_dcn":"Comunicação; Administração/gerenciamento"},{"item":30,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Epidemiologia","descritor":"Notificação e vigilância: Aplicar fluxo de notificação e investigação de agravos.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Vigilância em saúde","comp_dcn":"Administração/gerenciamento; Atenção à saúde"},{"item":31,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"APS","descritor":"Plano integral: Integrar determinantes sociais, prevenção e crônicos em plano longitudinal.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Cuidado integral","comp_dcn":"Atenção à saúde; Liderança/gestão"},{"item":32,"area":"Clínica Médica","subarea":"Infectologia","descritor":"Pneumonia (PAC): Reconhecer quadro e estratificação inicial.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Condições prevalentes/urgência","comp_dcn":"Tomada de decisão; Atenção à saúde"},{"item":33,"area":"Ginecologia e Obstetrícia","subarea":"Obstetrícia","descritor":"Diabetes gestacional: Aplicar triagem e conduta inicial (dieta/metas/encaminhamento).","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Tomada de decisão aplicada","comp_dcn":"Tomada de decisão; Educação permanente"},{"item":34,"area":"Clínica Médica","subarea":"Infectologia","descritor":"Sepse – reconhecimento: Integrar reconhecimento precoce e conduta inicial/fluxo de referência.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Urgências e segurança","comp_dcn":"Liderança; Tomada de decisão"},{"item":35,"area":"Clínica Médica","subarea":"Infectologia","descritor":"Uso racional de ATB: Analisar cenário e ajustar antimicrobiano evitando resistência.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Segurança do paciente","comp_dcn":"Educação permanente; Tomada de decisão"},{"item":36,"area":"Ginecologia e Obstetrícia","subarea":"Obstetrícia","descritor":"Riscos comuns: Aplicar condutas iniciais para agravos frequentes no pré-natal.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Raciocínio aplicado","comp_dcn":"Tomada de decisão; Segurança do paciente"},{"item":37,"area":"Clínica Médica","subarea":"Infectologia","descritor":"Tuberculose na APS: Aplicar investigação, notificação e fluxo de cuidado.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"APS e vigilância","comp_dcn":"Administração/gerenciamento; Atenção à saúde"},{"item":38,"area":"Ginecologia e Obstetrícia","subarea":"Obstetrícia","descritor":"Cuidado em rede: Integrar seguimento até puerpério e fluxos na RAS.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Cuidado longitudinal/em rede","comp_dcn":"Administração/gerenciamento; Comunicação"},{"item":39,"area":"Ginecologia e Obstetrícia","subarea":"Ginecologia","descritor":"Investigação dirigida: Aplicar investigação laboratorial conforme contexto.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Raciocínio clínico aplicado","comp_dcn":"Tomada de decisão; Educação permanente"},{"item":40,"area":"Clínica Médica","subarea":"Infectologia","descritor":"ITU x pielonefrite: Aplicar diferencial, antibiótico empírico e critérios de internação.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Conduta terapêutica","comp_dcn":"Tomada de decisão; Segurança do paciente"},{"item":41,"area":"Ginecologia e Obstetrícia","subarea":"Prevenção","descritor":"Linha de cuidado: Integrar rastreamento, seguimento e fluxo em rede (SUS).","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Cuidado em rede","comp_dcn":"Administração/gerenciamento; Comunicação"},{"item":42,"area":"Pediatria","subarea":"Neonatologia","descritor":"Hipoglicemia no RN: Aplicar reconhecimento, manejo e monitorização.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Urgências/conduta inicial","comp_dcn":"Segurança do paciente; Tomada de decisão"},{"item":43,"area":"Pediatria","subarea":"Neonatologia","descritor":"Icterícia neonatal: Aplicar avaliação e indicação de conduta/seguimento.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Raciocínio aplicado","comp_dcn":"Tomada de decisão; Segurança do paciente"},{"item":44,"area":"Pediatria","subarea":"Neonatologia","descritor":"Reanimação – minuto de ouro: Reconhecer passos iniciais e avaliação do RN.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Urgências neonatais","comp_dcn":"Tomada de decisão; Atenção à saúde"},{"item":45,"area":"Pediatria","subarea":"Puericultura","descritor":"Plano integral: Integrar plano considerando contexto familiar e rede de apoio.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Cuidado integral","comp_dcn":"Comunicação; Ética"},{"item":46,"area":"Ginecologia e Obstetrícia","subarea":"Obstetrícia","descritor":"Rotina do pré-natal: Reconhecer calendário, exames e sinais de alerta.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"APS e saúde da mulher","comp_dcn":"Atenção à saúde; Administração/gerenciamento"},{"item":47,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Bioética e SUS","descritor":"Trabalho em equipe: Integrar decisão compartilhada, liderança e segurança no SUS.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Trabalho interprofissional","comp_dcn":"Liderança; Comunicação"},{"item":48,"area":"Ginecologia e Obstetrícia","subarea":"Planejamento familiar","descritor":"Opções e elegibilidade: Reconhecer métodos e critérios básicos de elegibilidade.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Saúde da mulher","comp_dcn":"Atenção à saúde; Comunicação"},{"item":49,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Bioética e SUS","descritor":"Sigilo/consentimento: Aplicar sigilo, consentimento e autonomia na prática.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Ética clínica","comp_dcn":"Ética; Comunicação"},{"item":50,"area":"Clínica Médica","subarea":"Cardiologia","descritor":"Plano longitudinal: Integrar adesão, estilo de vida e seguimento (APS/SUS).","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Cuidado longitudinal","comp_dcn":"Atenção à saúde; Comunicação"},{"item":51,"area":"Clínica Médica","subarea":"Cardiologia","descritor":"Crise hipertensiva: Analisar lesão de órgão-alvo e definir conduta/nível de cuidado.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Urgências/conduta inicial","comp_dcn":"Tomada de decisão; Liderança"},{"item":52,"area":"Ginecologia e Obstetrícia","subarea":"Planejamento familiar","descritor":"Método x comorbidade: Aplicar escolha de método em cenários clínicos frequentes.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Tomada de decisão aplicada","comp_dcn":"Tomada de decisão; Segurança do paciente"},{"item":53,"area":"Clínica Médica","subarea":"Cardiologia","descritor":"Escolha terapêutica: Aplicar escolha inicial considerando comorbidades.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Raciocínio clínico aplicado","comp_dcn":"Tomada de decisão; Educação permanente"},{"item":54,"area":"Clínica Médica","subarea":"Cardiologia","descritor":"Risco cardiovascular: Aplicar estratificação de risco e metas terapêuticas.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"APS e prevenção","comp_dcn":"Tomada de decisão; Administração/gerenciamento"},{"item":55,"area":"Clínica Médica","subarea":"Cardiologia","descritor":"Classificação da HAS: Reconhecer estágios e medidas não farmacológicas prioritárias.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Condições prevalentes/APS","comp_dcn":"Atenção à saúde; Comunicação"},{"item":56,"area":"Ginecologia e Obstetrícia","subarea":"Prevenção","descritor":"IST – abordagem: Aplicar abordagem sindrômica, testagem e aconselhamento.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"APS e prevenção","comp_dcn":"Comunicação; Atenção à saúde"},{"item":57,"area":"Cirurgia","subarea":"Cirurgia geral básica","descritor":"Colelitíase/colecistite: Aplicar conduta inicial e indicação de encaminhamento cirúrgico eletivo/urgente.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Condições prevalentes","comp_dcn":"Tomada de decisão; Administração/gerenciamento"},{"item":58,"area":"Cirurgia","subarea":"Urgências cirúrgicas","descritor":"Apendicite aguda: Reconhecer sinais/sintomas e exames iniciais que sugerem apendicite e indicar conduta inicial e necessidade de avaliação cirúrgica.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Urgências/conduta inicial","comp_dcn":"Tomada de decisão; Atenção à saúde"},{"item":59,"area":"Cirurgia","subarea":"Urgências cirúrgicas","descritor":"Colecistite aguda / cólica biliar: Selecionar hipótese diagnóstica e exames (USG) e conduta inicial (analgesia, antibiótico quando indicado, encaminhamento).","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Urgências/conduta inicial","comp_dcn":"Tomada de decisão; Atenção à saúde"},{"item":60,"area":"Cirurgia","subarea":"Urgências cirúrgicas","descritor":"Pancreatite aguda: Aplicar critérios de gravidade e conduta inicial (hidratação, analgesia, jejum, investigação etiológica).","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Raciocínio clínico aplicado","comp_dcn":"Tomada de decisão; Educação permanente"},{"item":61,"area":"Cirurgia","subarea":"Urgências cirúrgicas","descritor":"Obstrução intestinal: Interpretar sinais de gravidade e indicar medidas iniciais, indicação de imagem e critérios de internação/encaminhamento.","nivel":"Analisar","dificuldade":"Médio","comp_enamed":"Raciocínio clínico aplicado","comp_dcn":"Tomada de decisão; Administração e gerenciamento"},{"item":62,"area":"Cirurgia","subarea":"Urgências cirúrgicas","descritor":"Peritonite/sepse abdominal: Integrar quadro clínico-laboratorial para priorizar estabilização, antibiótico e fluxo de referência (segurança do paciente).","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Segurança do paciente e urgências","comp_dcn":"Tomada de decisão; Liderança/gestão"},{"item":63,"area":"Cirurgia","subarea":"Cirurgia geral básica","descritor":"Doença anorretal comum: Analisar hemorroida/fissura e indicar manejo inicial na APS e critérios de referência.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"APS e referência","comp_dcn":"Atenção à saúde; Comunicação"},{"item":64,"area":"Pediatria","subarea":"Urgências pediátricas","descritor":"Asma aguda: Analisar resposta e escalonamento/encaminhamento.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Urgências comuns","comp_dcn":"Tomada de decisão; Educação permanente"},{"item":65,"area":"Cirurgia","subarea":"Cirurgia geral básica","descritor":"Complicações e retorno: Integrar sinais de alerta e definir conduta/fluxo seguro.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Segurança do paciente","comp_dcn":"Tomada de decisão; Liderança"},{"item":66,"area":"Cirurgia","subarea":"Perioperatório","descritor":"Risco cirúrgico básico: Reconhecer avaliação clínica pré-operatória e estratificação simples de risco.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Segurança perioperatória","comp_dcn":"Tomada de decisão; Administração/gerenciamento"},{"item":67,"area":"Cirurgia","subarea":"Perioperatório","descritor":"Febre no pós-operatório: Aplicar abordagem inicial e exames básicos conforme tempo de pós-op.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Raciocínio clínico aplicado","comp_dcn":"Tomada de decisão; Comunicação"},{"item":68,"area":"Cirurgia","subarea":"Perioperatório","descritor":"Complicações graves: Integrar dados e priorizar estabilização/acionamento de equipe e fluxo.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Urgências e segurança","comp_dcn":"Liderança; Administração/gerenciamento"},{"item":69,"area":"Pediatria","subarea":"Urgências pediátricas","descritor":"Febre – sinais de gravidade: Aplicar estratificação e conduta inicial em suspeita de sepse/meningite.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Raciocínio aplicado","comp_dcn":"Tomada de decisão; Liderança"},{"item":70,"area":"Cirurgia","subarea":"Trauma","descritor":"ABCDE do trauma: Reconhecer prioridades do ABCDE e medidas imediatas nas primeiras avaliações.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Urgências/conduta inicial","comp_dcn":"Tomada de decisão; Atenção à saúde"},{"item":71,"area":"Pediatria","subarea":"Urgências pediátricas","descritor":"Pneumonia/bronquiolite: Aplicar gravidade e conduta inicial.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Urgências comuns","comp_dcn":"Tomada de decisão; Segurança do paciente"},{"item":72,"area":"Cirurgia","subarea":"Trauma","descritor":"Choque hemorrágico: Aplicar classificação de choque e conduta inicial (acesso, reposição, controle de hemorragia, referência).","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Urgências/conduta inicial","comp_dcn":"Tomada de decisão; Administração e gerenciamento"},{"item":73,"area":"Cirurgia","subarea":"Trauma","descritor":"TCE: Aplicar avaliação neurológica inicial (ECG), sinais de gravidade e indicação de TC/encaminhamento.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Raciocínio clínico aplicado","comp_dcn":"Tomada de decisão; Comunicação"},{"item":74,"area":"Cirurgia","subarea":"Trauma","descritor":"Trauma torácico: Analisar dispneia/instabilidade e decidir intervenção imediata (p. ex., pneumotórax hipertensivo) e suporte.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Urgências/conduta inicial","comp_dcn":"Tomada de decisão; Liderança"},{"item":75,"area":"Cirurgia","subarea":"Trauma","descritor":"Politrauma e rede de atenção: Integrar estabilização, priorização e fluxos de transferência (SUS/RAS) em cenário de politrauma.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Gestão do cuidado em rede","comp_dcn":"Administração/gerenciamento; Comunicação"},{"item":76,"area":"Cirurgia","subarea":"Cirurgia geral básica","descritor":"Hérnia inguinal: Reconhecer apresentação e sinais de encarceramento/estrangulamento.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Condições prevalentes","comp_dcn":"Tomada de decisão; Atenção à saúde"},{"item":77,"area":"Cirurgia","subarea":"Cirurgia geral básica","descritor":"Apendicite x gastroenterite: Aplicar raciocínio diferencial em dor abdominal e indicar exames/conduta.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Raciocínio clínico aplicado","comp_dcn":"Tomada de decisão; Comunicação"},{"item":78,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Epidemiologia","descritor":"Testes diagnósticos: Aplicar sensibilidade/especificidade/VP em cenário clínico.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Evidências na prática","comp_dcn":"Tomada de decisão; Educação permanente"},{"item":79,"area":"Pediatria","subarea":"Neonatologia","descritor":"Sepse neonatal: Analisar suspeita e conduta inicial/critério de internação.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Urgências e segurança","comp_dcn":"Tomada de decisão; Liderança"},{"item":80,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Saúde Mental","descritor":"Cuidado em rede: Integrar cuidado compartilhado com CAPS/RAPS e longitudinalidade.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Cuidado em rede","comp_dcn":"Administração/gerenciamento; Comunicação"},{"item":81,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Saúde Mental","descritor":"Crise/risco: Analisar risco e definir conduta imediata e rede de proteção.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Urgência em saúde mental","comp_dcn":"Liderança; Ética"},{"item":82,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Saúde Mental","descritor":"Manejo inicial: Aplicar plano (psicoeducação, ISRS quando indicado, seguimento).","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Cuidado longitudinal","comp_dcn":"Tomada de decisão; Segurança do paciente"},{"item":83,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Saúde Mental","descritor":"Ansiedade: Aplicar diagnóstico diferencial inicial e abordagem breve.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Cuidado centrado na pessoa","comp_dcn":"Comunicação; Tomada de decisão"},{"item":84,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"Saúde Mental","descritor":"Depressão: Reconhecer critérios e sinais de alerta/risco de suicídio.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"APS e saúde mental","comp_dcn":"Atenção à saúde; Comunicação"},{"item":85,"area":"Ginecologia e Obstetrícia","subarea":"Obstetrícia","descritor":"Síndromes hipertensivas: Analisar gravidade e definir conduta e referência.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Urgências obstétricas","comp_dcn":"Tomada de decisão; Liderança"},{"item":86,"area":"Ginecologia e Obstetrícia","subarea":"Prevenção","descritor":"Citologia alterada: Aplicar conduta inicial e encaminhamento para colposcopia quando indicado.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Raciocínio aplicado","comp_dcn":"Tomada de decisão; Segurança do paciente"},{"item":87,"area":"Ginecologia e Obstetrícia","subarea":"Planejamento familiar","descritor":"Caso complexo: Integrar risco-benefício e preferências em cenário complexo.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Cuidado integral","comp_dcn":"Tomada de decisão; Comunicação"},{"item":88,"area":"Cirurgia","subarea":"Perioperatório","descritor":"Profilaxia TEV/antibiótico: Aplicar indicação de profilaxia de TEV e antibiótico profilático conforme risco.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Segurança do paciente","comp_dcn":"Tomada de decisão; Educação permanente"},{"item":89,"area":"Cirurgia","subarea":"Perioperatório","descritor":"Infecção de sítio cirúrgico: Analisar sinais e indicar manejo inicial e critérios de reabordagem.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Segurança do paciente","comp_dcn":"Tomada de decisão; Liderança"},{"item":90,"area":"Ginecologia e Obstetrícia","subarea":"Prevenção","descritor":"HPV – vacinação: Analisar indicação e abordagem de hesitação vacinal.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Promoção/prevenção","comp_dcn":"Comunicação; Educação permanente"},{"item":91,"area":"Ginecologia e Obstetrícia","subarea":"Prevenção","descritor":"Rastreamento colo: Reconhecer faixa etária, periodicidade e método conforme diretrizes.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Prevenção/rastreamento","comp_dcn":"Atenção à saúde; Administração/gerenciamento"},{"item":92,"area":"Ginecologia e Obstetrícia","subarea":"Planejamento familiar","descritor":"Aconselhamento: Analisar barreiras e preferências para adesão.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Cuidado centrado na pessoa","comp_dcn":"Comunicação; Ética"},{"item":93,"area":"Ginecologia e Obstetrícia","subarea":"Planejamento familiar","descritor":"Contracepção de emergência: Aplicar indicação, janela e orientação adequada.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Conduta na APS","comp_dcn":"Comunicação; Atenção à saúde"},{"item":94,"area":"Ginecologia e Obstetrícia","subarea":"Ginecologia","descritor":"SOP – manejo: Aplicar conduta inicial e aconselhamento.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Cuidado integral","comp_dcn":"Atenção à saúde; Comunicação"},{"item":95,"area":"Ginecologia e Obstetrícia","subarea":"Ginecologia","descritor":"Amenorreia – 1º passo: Reconhecer teste de gravidez e hipóteses comuns.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Condições prevalentes","comp_dcn":"Tomada de decisão; Atenção à saúde"},{"item":96,"area":"MFC / Saúde Coletiva / Ético-Legal","subarea":"APS","descritor":"MCCP: Aplicar método clínico centrado na pessoa em caso prevalente.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"APS e comunicação","comp_dcn":"Comunicação; Atenção à saúde"},{"item":97,"area":"Clínica Médica","subarea":"Endocrinologia","descritor":"Aplicar a interpretação de exames da função tireoidiana para diferenciar disfunções primárias e secundárias da tireoide.","nivel":"Aplicar","dificuldade":"Médio","comp_enamed":"Raciocínio clínico aplicado e interpretação de exames complementares.","comp_dcn":"Tomada de decisão clínica; educação permanente."},{"item":98,"area":"Clínica Médica","subarea":"Endocrinologia","descritor":"Reconhecer manifestações clínicas e laboratoriais sugestivas de hipotireoidismoou e/ou hipertireoidismo, correlacionando sinais e sintomas com alterações de TSH e T4 livre.","nivel":"Recordar","dificuldade":"Fácil","comp_enamed":"Identificação de problemas de saúde prevalentes e interpretação inicial de exames.","comp_dcn":"Atenção à saúde; tomada de decisão baseada em dados clínicos"},{"item":99,"area":"Ginecologia e Obstetrícia","subarea":"Ginecologia","descritor":"Plano centrado na pessoa: Integrar plano terapêutico e aconselhamento reprodutivo.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Cuidado centrado na pessoa","comp_dcn":"Comunicação; Ética"},{"item":100,"area":"Ginecologia e Obstetrícia","subarea":"Ginecologia","descritor":"Causas endócrinas: Analisar achados e definir manejo/encaminhamento.","nivel":"Analisar","dificuldade":"Difícil","comp_enamed":"Raciocínio clínico","comp_dcn":"Tomada de decisão; Educação permanente"}];
+    const DEMO_KEY = {"1":"C","2":"B","3":"B","4":"D","5":"B","6":"B","7":"A","8":"B","9":"D","10":"C","11":"A","12":"A","13":"B","14":"A","15":"C","16":"A","17":"D","18":"D","19":"D","20":"A","21":"B","22":"A","23":"C","24":"B","25":"B","26":"C","27":"C","28":"A","29":"A","30":"C","31":"B","32":"D","33":"C","34":"C","35":"B","36":"D","37":"C","38":"D","39":"A","40":"D","41":"B","42":"A","43":"A","44":"B","45":"C","46":"B","47":"C","48":"D","49":"D","50":"C","51":"C","52":"C","53":"B","54":"C","55":"A","56":"B","57":"C","58":"D","59":"B","60":"D","61":"A","62":"C","63":"A","64":"B","65":"A","66":"B","67":"B","68":"A","69":"C","70":"B","71":"C","72":"D","73":"A","74":"C","75":"D","76":"B","77":"B","78":"D","79":"B","80":"A","81":"D","82":"B","83":"B","84":"C","85":"D","86":"D","87":"C","88":"A","89":"B","90":"A","91":"A","92":"A","93":"A","94":"A","95":"A","96":"A","97":"B","98":"B","99":"D","100":"D"};
+    const DEMO_ANSWERS = {"1":"A","2":"B","3":"B","4":"D","5":"B","6":"C","7":"A","8":"B","9":"A","10":"C","11":"A","12":"B","13":"B","14":"A","15":"C","16":"A","17":"B","18":"B","19":"D","20":"A","21":"B","22":"A","23":"C","24":"B","25":"B","26":"A","27":"C","28":"A","29":"A","30":"C","31":"B","32":"D","33":"C","34":"C","35":"C","36":"D","37":"C","38":"D","39":"A","40":"D","41":"B","42":"A","43":"A","44":"B","45":"D","46":"B","47":"A","48":"D","49":"D","50":"C","51":"C","52":"C","53":"B","54":"C","55":"A","56":"B","57":"C","58":"D","59":"B","60":"D","61":"A","62":"C","63":"A","64":"B","65":"B","66":"B","67":"B","68":"A","69":"A","70":"B","71":"C","72":"D","73":"A","74":"C","75":"D","76":"B","77":"B","78":"D","79":"B","80":"B","81":"D","82":"B","83":"B","84":"A","85":"D","86":"D","87":"D","88":"A","89":"B","90":"A","91":"A","92":"B","93":"A","94":"A","95":"A","96":"A","97":"C","98":"B","99":"D","100":"D"};
+
+    const matrixMap = new Map(MATRIX.map(x => [String(x.item), x]));
+    const state = {
+      answerKeySource: null,
+      answersSource: null,
+    };
+
+    function setStatus(msg, type='info') {
+      const el = document.getElementById('status');
+      el.textContent = msg || '';
+      el.className = 'status ' + (type === 'error' ? 'error' : type === 'warn' ? 'warn' : '');
+    }
+
+    function normalizeAns(v) {
+      if (v === null || v === undefined) return '.';
+      let s = String(v).trim().toUpperCase();
+      if (!s) return '.';
+      if (['ANULADA','ANULADO','EXCLUIDA','EXCLUÍDA','EXCLUIDO','EXCLUÍDO'].includes(s)) return s;
+      if (s === '*') return '.';
+      const m = s.match(/[ABCD\.]/);
+      return m ? m[0] : '.';
+    }
+
+    function parseTextSequence(text, kind='Resposta') {
+      if (!text || !text.trim()) return null;
+      const tokens = (text.toUpperCase().match(/[ABCD\.]+/g) || []).join('').split('');
+      if (tokens.length < 20) throw new Error(kind + ': cole 100 respostas ou faça upload do arquivo.');
+      const out = {};
+      tokens.slice(0, 100).forEach((ans, idx) => out[String(idx+1)] = normalizeAns(ans));
+      return out;
+    }
+
+    function rowsFromSheet(sheet) {
+      return XLSX.utils.sheet_to_json(sheet, {header: 1, raw: false, defval: ''});
+    }
+
+    function parseLongFormat(rows, expectKind='Gabarito') {
+      if (!rows || !rows.length) return null;
+      const header = rows[0].map(x => String(x || '').trim().toLowerCase());
+      const itemIdx = header.findIndex(h => ['item','questao','questão','numero','número'].includes(h));
+      const ansIdx = header.findIndex(h => {
+        if (expectKind === 'Gabarito') return ['gabarito','resposta_correta','resposta correta'].includes(h);
+        return ['resposta','gabarito marcado','marcada','answer'].includes(h);
+      });
+      if (itemIdx === -1 || ansIdx === -1) return null;
+      const out = {};
+      for (let i=1; i<rows.length; i++) {
+        const item = String(rows[i][itemIdx] ?? '').match(/\d+/);
+        if (!item) continue;
+        out[item[0]] = normalizeAns(rows[i][ansIdx]);
+      }
+      return Object.keys(out).length ? out : null;
+    }
+
+    function parseWideFormat(rows) {
+      if (!rows || rows.length < 2) return null;
+      const header = rows[0].map(x => String(x || '').trim());
+      const values = rows[1];
+      const out = {};
+      let found = 0;
+      for (let c=0; c<header.length; c++) {
+        const m = header[c].match(/item\s*(\d+)/i);
+        if (m) {
+          out[m[1]] = normalizeAns(values[c]);
+          found++;
+        }
+      }
+      return found ? out : null;
+    }
+
+    function parseRowsToMap(rows, expectKind='Gabarito') {
+      return parseLongFormat(rows, expectKind) || parseWideFormat(rows) || null;
+    }
+
+    function handleWorkbookLoad(fileInputId, sheetSelectId, sourceKey) {
+      const input = document.getElementById(fileInputId);
+      const selector = document.getElementById(sheetSelectId);
+      const file = input.files[0];
+      if (!file) {
+        state[sourceKey] = null;
+        selector.classList.add('hidden');
+        selector.innerHTML = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const name = file.name.toLowerCase();
+          if (name.endsWith('.csv')) {
+            const text = e.target.result;
+            state[sourceKey] = {type:'csv', text};
+            selector.classList.add('hidden');
+            selector.innerHTML = '';
+            setStatus('Arquivo carregado: ' + file.name);
+          } else {
+            const data = new Uint8Array(e.target.result);
+            const wb = XLSX.read(data, {type:'array'});
+            state[sourceKey] = {type:'xlsx', workbook: wb};
+            selector.innerHTML = wb.SheetNames.map(n => `<option value="${n}">${n}</option>`).join('');
+            selector.classList.remove('hidden');
+            setStatus('Arquivo carregado: ' + file.name + ' — selecione a aba, se necessário.');
+          }
+        } catch (err) {
+          setStatus('Erro ao ler ' + file.name + ': ' + err.message, 'error');
+        }
+      };
+      if (file.name.toLowerCase().endsWith('.csv')) reader.readAsText(file, 'utf-8');
+      else reader.readAsArrayBuffer(file);
+    }
+
+    function getMapFromSource(sourceKey, textareaId, sheetSelectId, expectKind) {
+      const pasted = document.getElementById(textareaId).value.trim();
+      if (pasted) return parseTextSequence(pasted, expectKind);
+      const src = state[sourceKey];
+      if (!src) throw new Error('Envie ou cole ' + expectKind.toLowerCase() + '.');
+      if (src.type === 'csv') {
+        const lines = src.text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const delim = lines[0] && lines[0].includes(';') ? ';' : ',';
+        const rows = lines.map(l => l.split(delim));
+        const parsed = parseRowsToMap(rows, expectKind);
+        if (!parsed) throw new Error('Não consegui entender o formato do CSV de ' + expectKind.toLowerCase() + '.');
+        return parsed;
+      }
+      const wb = src.workbook;
+      const sheetName = document.getElementById(sheetSelectId).value || wb.SheetNames[0];
+      const rows = rowsFromSheet(wb.Sheets[sheetName]);
+      const parsed = parseRowsToMap(rows, expectKind);
+      if (!parsed) throw new Error('Não consegui entender a aba "' + sheetName + '" do arquivo de ' + expectKind.toLowerCase() + '.');
+      return parsed;
+    }
+
+    function pct(n, d) {
+      if (!d) return 0;
+      return (100*n/d);
+    }
+
+    function fmtPct(v) {
+      return (Math.round(v*10)/10).toFixed(1).replace('.', ',') + '%';
+    }
+
+    function scoreLabel(percent) {
+      if (percent >= 85) return {text:'Muito bom', cls:'b-ok'};
+      if (percent >= 70) return {text:'Bom', cls:'b-good'};
+      if (percent >= 55) return {text:'Regular', cls:'b-mid'};
+      return {text:'Precisa de atenção', cls:'b-low'};
+    }
+
+    function shortText(txt, max=110) {
+      if (!txt) return '';
+      let t = String(txt).trim().replace(/\s+/g, ' ');
+      if (t.length <= max) return t;
+      return t.slice(0, max-1).trim() + '…';
+    }
+
+    function domainStats(records, key) {
+      const map = new Map();
+      for (const r of records) {
+        const k = r.meta[key] || 'Sem classificação';
+        if (!map.has(k)) map.set(k, {name:k, total:0, correct:0, omit:0});
+        const a = map.get(k);
+        a.total++;
+        if (r.isCorrect) a.correct++;
+        if (r.isOmit) a.omit++;
+      }
+      return Array.from(map.values()).map(x => ({
+        ...x,
+        pct: pct(x.correct, x.total),
+        omitPct: pct(x.omit, x.total)
+      }));
+    }
+
+    function buildFeedback() {
+      const answerKey = getMapFromSource('answerKeySource', 'answerKeyText', 'answerKeySheet', 'Gabarito');
+      const answers = getMapFromSource('answersSource', 'answersText', 'answersSheet', 'Resposta');
+
+      const records = [];
+      for (let i=1; i<=100; i++) {
+        const meta = matrixMap.get(String(i));
+        if (!meta) continue;
+        const g = normalizeAns(answerKey[String(i)] ?? '.');
+        const a = normalizeAns(answers[String(i)] ?? '.');
+        const excluded = ['ANULADA','EXCLUIDA','EXCLUÍDA','ANULADO'].includes(g);
+        if (excluded) continue;
+        const isOmit = a === '.';
+        const isCorrect = !isOmit && a === g;
+        records.push({ item:i, gabarito:g, resposta:a, isOmit, isCorrect, meta });
+      }
+
+      if (!records.length) throw new Error('Nenhum item válido foi encontrado. Confira o gabarito.');
+
+      const total = records.length;
+      const correct = records.filter(r => r.isCorrect).length;
+      const omit = records.filter(r => r.isOmit).length;
+      const wrong = total - correct - omit;
+      const percent = pct(correct, total);
+      const label = scoreLabel(percent);
+
+      const byArea = domainStats(records, 'area').sort((a,b) => b.pct - a.pct);
+      const bySub = domainStats(records, 'subarea').sort((a,b) => a.pct - b.pct);
+      const byLevel = domainStats(records, 'nivel').sort((a,b) => a.pct - b.pct);
+      const byDiff = domainStats(records, 'dificuldade').sort((a,b) => a.pct - b.pct);
+
+      const strengths = byArea.slice(0,2);
+      const weaknesses = bySub.filter(x => x.total >= 2).slice(0,2);
+      const weakestLevel = byLevel[0];
+      const weakestDiff = byDiff[0];
+
+      const reviewItems = records
+        .filter(r => !r.isCorrect)
+        .sort((a,b) => {
+          const scoreA = (a.isOmit ? 3 : 0) + (a.meta.nivel === 'Analisar' ? 2 : a.meta.nivel === 'Aplicar' ? 1 : 0) + (a.meta.dificuldade === 'Difícil' ? 2 : a.meta.dificuldade === 'Médio' ? 1 : 0);
+          const scoreB = (b.isOmit ? 3 : 0) + (b.meta.nivel === 'Analisar' ? 2 : b.meta.nivel === 'Aplicar' ? 1 : 0) + (b.meta.dificuldade === 'Difícil' ? 2 : b.meta.dificuldade === 'Médio' ? 1 : 0);
+          return scoreB - scoreA || a.item - b.item;
+        })
+        .slice(0,4);
+
+      const name = document.getElementById('studentName').value.trim() || 'Aluno(a)';
+      const turma = document.getElementById('studentTurma').value.trim();
+
+      // Header
+      document.getElementById('fbTitle').textContent = 'Devolutiva individual — ' + name;
+      document.getElementById('fbSub').textContent = turma ? ('ADD Medicina • ' + turma) : 'ADD Medicina • feedback formativo';
+      document.getElementById('fbPercent').textContent = fmtPct(percent);
+      document.getElementById('fbScoreLine').textContent = `${correct} de ${total} itens válidos`;
+      document.getElementById('fbOmitLine').textContent = `${omit} omissões • ${wrong} erros`;
+      const badge = document.getElementById('fbBadge');
+      badge.textContent = label.text;
+      badge.className = 'badge ' + label.cls;
+
+      // Lead
+      const lead = [];
+      lead.push(`Você acertou <strong>${correct}</strong> de <strong>${total}</strong> itens válidos (<strong>${fmtPct(percent)}</strong>).`);
+      if (percent >= 70) lead.push('Há uma base boa construída. Agora o ganho mais rápido vem de corrigir poucos padrões de erro que estão se repetindo.');
+      else lead.push('O resultado mostra espaço real de melhora — e isso é bom, porque deixa claro por onde começar sem desperdiçar energia.');
+      if (omit > 0) lead.push(`Atenção para as <strong>${omit}</strong> omissões: em prova, omissão costuma sinalizar insegurança de algoritmo, não falta total de conteúdo.`);
+      document.getElementById('fbLead').innerHTML = lead.join(' ');
+
+      // Pattern
+      let patternHtml = '';
+      patternHtml += `Seu melhor desempenho apareceu em <strong>${strengths[0]?.name || '—'}</strong>. `;
+      patternHtml += `O principal gargalo ficou em <strong>${weakestLevel?.name || '—'}</strong> e em itens <strong>${weakestDiff?.name || '—'}</strong>. `;
+      patternHtml += `Em outras palavras: o desafio está menos em “decorar” e mais em <strong>aplicar e analisar</strong> com segurança.`;
+      document.getElementById('fbPattern').innerHTML = patternHtml;
+
+      // Strengths
+      const sText = strengths.length
+        ? `Você foi melhor em <strong>${strengths.map(s => `${s.name} (${fmtPct(s.pct)})`).join('</strong> e <strong>')}</strong>. Esses blocos merecem manutenção, não abandono.`
+        : 'Sem destaques suficientes para análise.';
+      document.getElementById('fbStrengths').innerHTML = sText;
+      document.getElementById('strengthChips').innerHTML = strengths.map(s => `<span class="chip">${s.name} • ${fmtPct(s.pct)}</span>`).join('');
+
+      // Weaknesses
+      const wText = weaknesses.length
+        ? `Vale revisar com prioridade <strong>${weaknesses.map(s => `${s.name} (${fmtPct(s.pct)})`).join('</strong> e <strong>')}</strong>. O foco é recuperar ponto onde o retorno do estudo é mais rápido.`
+        : 'Sem prioridades claras — revise os itens errados/omitidos.';
+      document.getElementById('fbWeaknesses').innerHTML = wText;
+      document.getElementById('weakChips').innerHTML = weaknesses.map(s => `<span class="chip">${s.name} • ${fmtPct(s.pct)}</span>`).join('');
+
+      // Area table
+      const areaBody = document.querySelector('#areaTable tbody');
+      areaBody.innerHTML = byArea.slice(0,5).map(a =>
+        `<tr><td>${a.name}</td><td>${fmtPct(a.pct)}</td><td>${fmtPct(a.omitPct)}</td></tr>`
+      ).join('');
+
+      // Review list
+      const reviewList = document.getElementById('reviewList');
+      reviewList.innerHTML = reviewItems.map(r => {
+        const why = r.isOmit ? 'Omitido' : 'Errado';
+        const label = `${r.meta.subarea || r.meta.area} — ${shortText(r.meta.descritor, 100)}`;
+        return `<li><strong>Q${r.item}</strong> • <strong>${why}</strong> • ${label}</li>`;
+      }).join('');
+
+      // Plan
+      const plan = [];
+      const weak1 = weaknesses[0]?.name || weakestLevel?.name || 'o domínio com mais erros';
+      const weak2 = weaknesses[1]?.name || weakestDiff?.name || 'os itens mais difíceis';
+      plan.push(`Separe <strong>2 blocos curtos de estudo</strong> nesta semana: um para <strong>${weak1}</strong> e outro para <strong>${weak2}</strong>.`);
+      plan.push(`Refaça os <strong>4 itens listados acima</strong> com correção ativa: antes de ver a resposta, diga em voz alta por que cada alternativa está certa ou errada.`);
+      plan.push(`Monte uma folha A4 com <strong>algoritmos de decisão</strong> dos temas que mais caíram. Se precisar pensar demais no passo 1, é porque o algoritmo ainda não está automático.`);
+      plan.push(`Meta prática para 7 dias: <strong>zerar omissões</strong> e alcançar pelo menos <strong>75%</strong> de acerto nos domínios prioritários em um mini-simulado.`);
+      document.getElementById('planList').innerHTML = plan.map(p => `<li>${p}</li>`).join('');
+
+      // Footer
+      document.getElementById('footerNote').innerHTML =
+        'Este feedback é formativo. Ele mostra onde manter constância e onde ajustar a rota agora — sem transformar o resultado em rótulo.';
+
+      document.getElementById('feedbackPage').style.display = 'block';
+      document.getElementById('pdfBtn').disabled = false;
+      setStatus('Feedback gerado com sucesso.');
+    }
+
+    function loadDemo() {
+      document.getElementById('studentName').value = 'Aluno(a) Exemplo';
+      document.getElementById('studentTurma').value = 'Demonstração';
+      document.getElementById('answerKeyText').value = Object.keys(DEMO_KEY).sort((a,b)=>a-b).map(k => DEMO_KEY[k]).join(' ');
+      document.getElementById('answersText').value = Object.keys(DEMO_ANSWERS).sort((a,b)=>a-b).map(k => DEMO_ANSWERS[k]).join(' ');
+      setStatus('Demonstração carregada. Clique em “Gerar feedback”.');
+    }
+
+    function clearAll() {
+      ['studentName','studentTurma','answerKeyText','answersText'].forEach(id => document.getElementById(id).value = '');
+      ['answerKeyFile','answersFile'].forEach(id => document.getElementById(id).value = '');
+      ['answerKeySheet','answersSheet'].forEach(id => {
+        const el = document.getElementById(id);
+        el.innerHTML = '';
+        el.classList.add('hidden');
+      });
+      state.answerKeySource = null;
+      state.answersSource = null;
+      document.getElementById('feedbackPage').style.display = 'none';
+      document.getElementById('pdfBtn').disabled = true;
+      setStatus('');
+    }
+
+    function downloadPdf() {
+      const element = document.getElementById('feedbackPage');
+      if (!element || element.style.display === 'none') return;
+      const opt = {
+        margin: [6, 6, 6, 6],
+        filename: 'feedback_add_medicina.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['avoid-all', 'css'] }
+      };
+      html2pdf().set(opt).from(element).save();
+    }
+
+    document.getElementById('answerKeyFile').addEventListener('change', () => handleWorkbookLoad('answerKeyFile', 'answerKeySheet', 'answerKeySource'));
+    document.getElementById('answersFile').addEventListener('change', () => handleWorkbookLoad('answersFile', 'answersSheet', 'answersSource'));
+
+    document.getElementById('generateBtn').addEventListener('click', () => {
+      try {
+        buildFeedback();
+      } catch (err) {
+        setStatus(err.message || String(err), 'error');
+      }
+    });
+    document.getElementById('demoBtn').addEventListener('click', loadDemo);
+    document.getElementById('clearBtn').addEventListener('click', clearAll);
+    document.getElementById('pdfBtn').addEventListener('click', downloadPdf);
+
+    setStatus('Pronto. A matriz da prova já está incorporada. Envie o gabarito e as respostas do aluno, ou carregue a demonstração.');
+  </script>
+</body>
+</html>
